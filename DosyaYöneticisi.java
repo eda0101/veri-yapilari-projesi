@@ -1,38 +1,67 @@
+
 import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
 import java.util.ArrayList;
 import java.util.List;
 
 public class DosyaYöneticisi {
+
     private String dosyaAdi;
 
     public DosyaYöneticisi(String dosyaAdi) {
         this.dosyaAdi = dosyaAdi;
     }
 
+    // Dosyadaki verileri okur
     public List<String> dosyadanOku() {
-        List<String> satirlar = new ArrayList<>();
-        File f = new File(dosyaAdi);
-        if (!f.exists()) return satirlar;
 
-        try (BufferedReader br = new BufferedReader(new FileReader(f))) {
-            String satir;
-            while ((satir = br.readLine()) != null) {
-                if (!satir.trim().isEmpty()) satirlar.add(satir);
-            }
-        } catch (IOException e) {
-            System.out.println("Okuma hatasi: " + e.getMessage());
+        List<String> satirlar = new ArrayList<>();
+
+        Path yol = Paths.get(dosyaAdi);
+
+        if (!Files.exists(yol)) {
+            return satirlar;
         }
+
+        try {
+            satirlar = Files.readAllLines(
+                yol, StandardCharsets.UTF_8
+            );
+
+        } catch (IOException e) {
+            System.out.println(
+                "Dosya okuma hatasi: " + e.getMessage()
+            );
+        }
+
         return satirlar;
     }
 
+    // Verileri dosyaya toplu olarak kaydeder
     public void dosyayaTopluYaz(List<String> satirlar) {
-        try (BufferedWriter bw = new BufferedWriter(new FileWriter(dosyaAdi, false))) {
-            for (String s : satirlar) {
-                bw.write(s);
-                bw.newLine();
+
+        try {
+            Path yol = Paths.get(dosyaAdi);
+
+            if (yol.getParent() != null) {
+                Files.createDirectories(yol.getParent());
             }
+
+            Files.write(
+                yol,
+                satirlar,
+                StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE,
+                StandardOpenOption.TRUNCATE_EXISTING
+            );
+
+            System.out.println("Veriler basariyla kaydedildi.");
+
         } catch (IOException e) {
-            System.out.println("Yazma hatasi: " + e.getMessage());
+            System.out.println(
+                "Dosya yazma hatasi: " + e.getMessage()
+            );
         }
     }
 }
