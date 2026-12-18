@@ -14,7 +14,8 @@ public class TarifArayuz extends JFrame {
     private JTextField txtMalzeme;
     private JTextArea txtEkran;
 
-    private List<Tarif> tarifler;
+    private TarifListesi Liste;
+    private DosyaYöneticisi dosyaYoneticisi;
     private int sonrakiId = 1;
     
     public TarifArayuz() {
@@ -23,11 +24,14 @@ public class TarifArayuz extends JFrame {
         txtSure = new JTextField();
         txtMalzeme = new JTextField();
         txtEkran = new JTextArea();
-        tarifler = new ArrayList<>(); 
+
+        Liste = new TarifListesi();
+        dosyaYoneticisi = new DosyaYöneticisi("tarifler.txt");
         
         setTitle("Yemek Tarifi ve Malzeme Yonetimi Uygulaması");
         setSize(700, 480);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setLocationRelativeTo(null);
         setLayout(new BorderLayout(8, 8));
 
         JPanel form = new JPanel(new GridLayout(4, 2, 6, 6));
@@ -54,11 +58,12 @@ public class TarifArayuz extends JFrame {
         btnSil.addActionListener ( e -> sil());
         btnGuncelle.addActionListener( e -> guncelle());
         btnSirala.addActionListener( e -> {
-            tarifler.sort(comparingInt ( t -> t.sureDk));
-            ekraniGuncelle(tarifler);
-        });     
+           Liste.sureyeGoreSirala();
+            ekraniGuncelle(Liste.tumunuGetir());
+            dosyayaKaydet();
+        });
         btnSorgula.addActionListener ( e -> sogula());
-        btnTumu.addActionListener ( e -> ekraniGuncelle(tarifler));
+        btnTumu.addActionListener ( e -> ekraniGuncelle(Liste.tumunuGetir()));
 
         JPanel butonlar = new JPanel ( new FlowLayout());
         butonlar.add(btnKaydet);
@@ -71,93 +76,126 @@ public class TarifArayuz extends JFrame {
         add(form, BorderLayout.NORTH);
         add(new JScrollPane(txtEkran), BorderLayout.CENTER);
         add(butonlar, BorderLayout.SOUTH);
+
+        dosyadanYukle();
+        ekraniGuncelle(Liste.tumunuGetir());        
     }
+
+ private void dosyadanYukle(){
+     List<String> satirlar = dosyaYoneticisi.dosyadanOku();
+     int enBuyukId = 0;
+     for (String satir : satirlar){
+         Tarif t = Tarif.satirOku(satir);
+         if ( t =! null ) {
+             Liste.ekle(t);
+             if (t.id > enBuyukId) {
+                 enBuyukId = t.id;
+             }
+         }
+     }
+     sonrakiId = enBuyukId + 1;
+ }
+             
+ private void dosyayaKaydet() {
+     List<String> satirlar = new ArrayList<>();
+     for (Tarif t : Liste.tumunuGetir()){
+         satirlar.add(t.satirYap());
+     }
+     dosyaYoneticisi.dosyayaTopluYaz(satirlar);
+ }
+      
  private void kaydet() { 
      try {
             String ad = txtAd.getText().trim();
             String kat = txtKategori.getText().trim();
             String malz = txtMalzeme.getText().trim();
             int sure = Integer.parseInt(txtSure.getText().trim());
-            if ( ad.isEmpty() || kat.isEmpty || malz.isEmpty()) {
-                JOptionPane.showMessageDialog ( this, "Tüm alanları doldurun.");
+         
+            if ( ad.isEmpty() || kat.isEmpty || malz.isEmpty() sure <= 0 ) {
+                uyari ("Lütfen tüm alanları geçerli değerlerle doldurun.");
                 return;
-    
         }     
 
-        tarifler.add( new tarif (sonrakiId++, ad, kat, sure, malz));
-        yenile(tarifler);
-        txtAd.setText(""); 
-        txtKategori.setText("");
-        txtSure.setText("");
-        txtMalzeme.setText(""); 
+        Liste.ekle( new tarif (sonrakiId++, ad, kat, sure, malz));
+        dosyayaKaydet();
+        ekraniGuncelle(Liste.tumunuGetir());
+        formuTemizle();     
      } catch (NumberFormatException ex) {
-         JOptionPane.showMessageDialog(this, "Süre sayı olmalı.");
+         uyari("Süre alanına geçerli bir tam sayı girin");
      } 
  }
 
 private void sil() {
     try { 
-          String g = JOptionPane.showInputDialog(this, "Silinecek ID: ");
-          if (g == null) return;
-          if (!=tarifler.removeIf(t -> t.id == Integer.parseInt(g.trim()))){
-              JOptionPane.showMessageDialog(this, "ID bulunamadı.");
-          }
-          yenile(tarifler);
+          String giris = JOptionPane.showInputDialog(this, "Silinecek tarifin ID numarasını girin: ");
+          if (giris == null || giris.trim().isEmpty()) return;
+
+        int id = Integer.parseInt(giris.trim());
+        if (Liste.idIleSil(id)) {
+            dosyayaKaydet();
+            ekraniGuncelle(Liste.tumunuGetir());
+            uyari("Tarif silindi");
+        } else {
+            uyari("Bu id ile kayıt bulunamadı");
     } catch (Exception ex){
-        JOptionPane.showMessageDialog(this, "Geçerli ID girin:");
+      uyari("Geçerli bir sayısal ID girin:");
     }
 }
+    
 private  void guncelle(){
     try {
-         String g = JOptinPane.showInputDialog(this, "Güncellenecek ID: ");
-         if ( g == null) return;
-         int id = Integer.parseInt(g.trim());
-         for (Tarif t : tarifler){
-             if(t.id == id) {
-                 t.ad = txtAd.getText().trim();
-                 t.kategori = txtKategori.getText().trim();
-                 t.sureDk = Integer.parseInt(txtSure.getText().trim());
-                 t.malzemeler = txtMalzeme.getText().trim();
-                 yenile(tarifler);
-                 return;
-             }
-         }
-        JOptionPane.showMessageDialog(this, "ID bulunamadı.");
+         String giris = JOptinPane.showInputDialog(this, "Güncellenecek tarifin ID numarasını girin: ");
+         if ( g == null || giris.trim().isEmpty()) return;
+        
+         int id = Integer.parseInt(giris.trim());
+         String ad = txtAd.getText().trim();
+         String kategori = txtKatrgori.getText().trim();
+         String malzeme = txtMalzeme.getText().trim();
+         int sure = Integer.parseInt(txtSure.getText().trim());
+
+        if (ad.isEmpty() || kategori.isEmpty() || malzeme.isEmpty() || sure <= 0){
+            uyari("Tüm alanları geçerli değerlerle doldurun.");
+            return;
+        }
+        if (Liste.idIleGuncelle(id, ad, sure, malzeme)){
+            dosyayaKaydet();
+            ekreniGuncelle(Liste.tumunuGetir());
+            formuTemizle();
+            uyari("Tarif guncellendi");
+        } else { 
+            uyari("Bu id ile kayıt bulunamadı");
+        }
     } catch (Exception ex) {
-        JOptionPane.showMessageDialog(this, "Alanları ve ID'yi kontrol edin.");
+        uyari("Geçerli bir ID ve sayısal süre girin.");
     }
 }
     
 private void sorgula(){
-    String m = JOptionPane.showInputDialog(this, "Malzeme ara: ");
-    if ( m == null) || m.trim().isEmpty()) return;
-    List<Tarif> bul = new ArrayList<>();
-    for (Tarif t: tarifler){
-       if (t.malzemeler.tolowerCase().contains(m.trim().tolowerCase())) bul.add(t);
+    String aranan = JOptionPane.showInputDialog(this, "Aranacak malzemeyi girin: ");
+    if ( aranan == null) || aranan.trim().isEmpty()) return;
+    
+    List<Tarif> bulunanlar = Liste.malzemeyGoreAra(aranan.trim());
+    if (bulunanlar.isEmpty()){
+        uyari("Bu malzemeyi içeren tarif bulunamadı.");
+    } else {
+        ekraniGuncelle(bulunanlar);
     }
-    yenile(bul);
 }
 
-private void yenile(){
+private void ekraniGuncelle(List<Tarif> TarifListesi){
     txtEkran.setText("");
-    for (Tarif t : Liste) txtEkran.append(t.satirYap() + "\n");
-}
-
-static class Tarif {
-    int id, sureDK;
-    Strind ad, kategori,malzemeler;
-
-    Tarif(int id, String ad, String kategori, int sureDK, String malzemeler) {
-        this.id = id;
-        this.ad = ad;
-        this.kategori = kategori;
-        this.sureDK = sureDK;
-        this.malzemeler = malzemeler;
-    }
-    String satirYap(){
-        return id + ";" + ad + ";" + kategori + ";" sureDK + ";" + malzemeler;
+    for(Tarif t : tarifListesi){
+        txtEkran.append(t.satirYap() + "/n");
     }
 }
+
+private void formuTemizle(){
+    txtAd.setText("");
+    txtKategori.setText("");
+    txtSure.setText("");
+    txtMalzeme.setText("");
+}
+
     public static void main(String[] args){
         SwingUtilities.invokeLater(() -> new TarifArayuz().setVisible(true));
     }
