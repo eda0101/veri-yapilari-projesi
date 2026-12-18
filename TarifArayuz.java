@@ -86,7 +86,7 @@ public class TarifArayuz extends JFrame {
      int enBuyukId = 0;
      for (String satir : satirlar){
          Tarif t = Tarif.satirOku(satir);
-         if ( t =! null ) {
+         if ( t != null ) {
              Liste.ekle(t);
              if (t.id > enBuyukId) {
                  enBuyukId = t.id;
@@ -145,7 +145,7 @@ private void sil() {
 private  void guncelle(){
     try {
          String giris = JOptinPane.showInputDialog(this, "Güncellenecek tarifin ID numarasını girin: ");
-         if ( g == null || giris.trim().isEmpty()) return;
+         if ( giris == null || giris.trim().isEmpty()) return;
         
          int id = Integer.parseInt(giris.trim());
          String ad = txtAd.getText().trim();
@@ -157,15 +157,15 @@ private  void guncelle(){
             uyari("Tüm alanları geçerli değerlerle doldurun.");
             return;
         }
-        if (Liste.idIleGuncelle(id, ad, sure, malzeme)){
+        if (Liste.idIleGuncelle(id, ad, kategori, sure, malzeme)){
             dosyayaKaydet();
             ekreniGuncelle(Liste.tumunuGetir());
             formuTemizle();
             uyari("Tarif guncellendi");
         } else { 
-            uyari("Bu id ile kayıt bulunamadı");
+            uyari("Bu ID ile kayıt bulunamadı");
         }
-    } catch (Exception ex) {
+    } catch (NumberFormatException ex) {
         uyari("Geçerli bir ID ve sayısal süre girin.");
     }
 }
@@ -174,7 +174,7 @@ private void sorgula(){
     String aranan = JOptionPane.showInputDialog(this, "Aranacak malzemeyi girin: ");
     if ( aranan == null) || aranan.trim().isEmpty()) return;
     
-    List<Tarif> bulunanlar = Liste.malzemeyGoreAra(aranan.trim());
+    List<Tarif> bulunanlar = Liste.malzemeyeGoreAra(aranan.trim());
     if (bulunanlar.isEmpty()){
         uyari("Bu malzemeyi içeren tarif bulunamadı.");
     } else {
@@ -195,6 +195,11 @@ private void formuTemizle(){
     txtSure.setText("");
     txtMalzeme.setText("");
 }
+
+private void uyar(String mesaj){
+    JOptionPane.showMessageDialog(this, mesaj);
+}
+
 
     public static void main(String[] args){
         SwingUtilities.invokeLater(() -> new TarifArayuz().setVisible(true));
